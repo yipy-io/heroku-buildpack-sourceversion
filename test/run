@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Runs bin/detect and bin/compile as Heroku would, and checks what they write.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+# expect <expected> <actual> <name>
+expect() {
+  if [ "$1" = "$2" ]; then
+    echo "ok: $3"
+  else
+    failures=$((failures + 1))
+    printf 'FAILED: %s\n  expected: %s\n  got: %s\n' "$3" "$1" "$2"
+  fi
+}
+
+# Leaves the exit status in $status, and what was written in $written
+compile() {
+  status=0
+  sh bin/compile "$tmp" > /dev/null || status=$?
+  written=$(cat "$tmp/.source_version")
+}
+
+status=0
+name=$(sh bin/detect "$tmp") || status=$?
+expect "0 Source Version Writer" "$status $name" "detect accepts any app"
+
+export SOURCE_VERSION=0123456789abcdef0123456789abcdef01234567
+compile
+expect "0 $SOURCE_VERSION" "$status $written" "the commit is written to .source_version"
+
+export SOURCE_VERSION=another
+compile
+expect "0 another" "$status $written" "an existing .source_version is replaced"
+
+unset SOURCE_VERSION
+compile
+expect "0 " "$status $written" "a missing SOURCE_VERSION doesn't fail the build"
+
+[ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }
+echo "All passed"
