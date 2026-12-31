@@ -50,3 +50,13 @@ jobs:
           fetch-depth: 0 # gitleaks scans every commit
           persist-credentials: false
       - uses: yipy-io/public-actions/gitleaks@cb93815ccbe6500ae6fc522c951c8f61afbb472c # v1.1.0
+
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: test/run
